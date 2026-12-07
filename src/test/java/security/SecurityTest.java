@@ -2,8 +2,10 @@ package security;
 
 import app.config.SecurityConfig;
 import app.controller.AuthController;
+import app.controller.FavoriteController;
 import app.controller.ProtectedController;
 import app.repositories.UserRepository;
+import app.service.FavoriteService;
 import app.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,10 +27,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(controllers = {AuthController.class, ProtectedController.class})
+@WebMvcTest(controllers = {AuthController.class, FavoriteController.class, ProtectedController.class})
 @Import(SecurityConfig.class)
 class SecurityTest {
     @Autowired private MockMvc mockMvc;
+    @MockitoBean private FavoriteService favoriteService;
     @MockitoBean private UserService userService;
     @MockitoBean private UserRepository userRepository;
     @MockitoBean private PasswordEncoder passwordEncoder;
@@ -58,6 +61,12 @@ class SecurityTest {
     @Test
     void unlistedRoutesRequireAuthentication() throws Exception {
         mockMvc.perform(get("/not-public"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void favoritesRequireAuthentication() throws Exception {
+        mockMvc.perform(get("/favorites"))
                 .andExpect(status().isUnauthorized());
     }
 
