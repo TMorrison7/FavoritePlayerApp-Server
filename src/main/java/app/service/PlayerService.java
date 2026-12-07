@@ -20,6 +20,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.HashSet;
 import java.util.Set;
 
 @Service
@@ -116,7 +117,7 @@ public class PlayerService {
     }
 
     public Player updatePartial(Long id, PlayerRequest request){
-        validate(request);
+        validatePartial(request);
         Player currentPlayer = playerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format("Player with ID: %d not found.", id)));
         applyPartialUpdate(currentPlayer, request);
@@ -130,6 +131,17 @@ public class PlayerService {
 
     private void validate(PlayerRequest request) {
         Set<ConstraintViolation<PlayerRequest>> violations = validator.validate(request);
+        if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
+    }
+
+    private void validatePartial(PlayerRequest request) {
+        Set<ConstraintViolation<PlayerRequest>> violations = new HashSet<>();
+        if (request.getFirstName() != null) {
+            violations.addAll(validator.validateValue(PlayerRequest.class, "firstName", request.getFirstName()));
+        }
+        if (request.getLastName() != null) {
+            violations.addAll(validator.validateValue(PlayerRequest.class, "lastName", request.getLastName()));
+        }
         if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
     }
 

@@ -109,7 +109,7 @@ public class TeamService {
     }
 
     public Team updatePartial(Long id, TeamRequest request){
-        validate(request);
+        validatePartial(request);
         Team currentTeam = teamRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(String.format("Team with ID: %d not found.", id)));
         if (request.getName() != null) currentTeam.setName(request.getName());
@@ -129,6 +129,14 @@ public class TeamService {
     private void validate(TeamRequest request) {
         Set<ConstraintViolation<TeamRequest>> violations = validator.validate(request);
         if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
+    }
+
+    private void validatePartial(TeamRequest request) {
+        if (request.getName() != null) {
+            Set<ConstraintViolation<TeamRequest>> violations =
+                    validator.validateValue(TeamRequest.class, "name", request.getName());
+            if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
+        }
     }
 
 }
