@@ -5,7 +5,9 @@ import app.dto.userdto.RegisterRequest;
 import app.models.User;
 import app.repositories.UserRepository;
 import app.service.UserService;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,11 +33,12 @@ public class AuthController {
 
 
     @PostMapping("register")
-    public ResponseEntity<String> registerUser(@RequestBody RegisterRequest request) {
-        if (userService.existsByUsername(request.username())) {
+    public ResponseEntity<String> registerUser(@Valid @RequestBody RegisterRequest request) {
+        try {
+            userService.registerUser(request);
+        } catch (DataIntegrityViolationException exception) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("Username already taken.");
         }
-        userService.registerUser(request);
         return ResponseEntity.status(HttpStatus.CREATED).body("User registered successfully!");
     }
 
