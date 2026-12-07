@@ -6,6 +6,9 @@ import app.models.abstractEntities.Team;
 import app.service.TeamService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,11 +33,20 @@ public class TeamController {
         List<Team> teams = teamService.search(request);
         return ResponseEntity.ok(teams);
     }
+    @PostMapping("/search/page")
+    public ResponseEntity<Page<Team>> searchPage(@RequestBody TeamRequest request,
+                                                  @PageableDefault(size = 20) Pageable pageable){
+        return ResponseEntity.ok(teamService.search(request, pageable));
+    }
 
     @GetMapping
     public ResponseEntity<List<Team>> getAll(){
         List<Team> teams = teamService.getAllTeams();
         return ResponseEntity.ok(teams);
+    }
+    @GetMapping("/page")
+    public ResponseEntity<Page<Team>> getPage(@PageableDefault(size = 20) Pageable pageable){
+        return ResponseEntity.ok(teamService.getAllTeams(pageable));
     }
 
     @GetMapping("/{id}")
