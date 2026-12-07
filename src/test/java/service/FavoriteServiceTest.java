@@ -20,7 +20,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
@@ -32,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -70,6 +74,37 @@ class FavoriteServiceTest {
 
         verify(favoriteRepository).findByIdAndUserUsername(9L, "alice");
         verify(favoriteRepository, never()).delete(any(Favorite.class));
+    }
+
+    @Test
+    void deleteRemovesFavoriteOwnedByAuthenticatedUser() {
+        authenticateAs("alice");
+        Favorite favorite = new Favorite();
+        favorite.setId(9L);
+        favorite.setPlayer(FootballPlayer.builder().id(17L).firstName("Ada").lastName("Player").build());
+        when(favoriteRepository.findByIdAndUserUsername(9L, "alice")).thenReturn(Optional.of(favorite));
+
+        favoriteService.deleteFavorite(9L);
+
+        verify(favoriteRepository).findByIdAndUserUsername(9L, "alice");
+        verify(favoriteRepository).delete(favorite);
+    }
+
+    @Test
+    void rejectsRequestsWithoutAuthenticationBeforeRepositoryAccess() {
+        SecurityContextHolder.clearContext();
+
+        assertThrows(AuthenticationCredentialsNotFoundException.class, favoriteService::getFavorites);
+        verifyNoInteractions(favoriteRepository, userRepository, playerRepository, teamRepository);
+    }
+
+    @Test
+    void rejectsAnonymousRequestsBeforeRepositoryAccess() {
+        SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
+                "test-key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+
+        assertThrows(AuthenticationCredentialsNotFoundException.class, favoriteService::getFavorites);
+        verifyNoInteractions(favoriteRepository, userRepository, playerRepository, teamRepository);
     }
 
     @Test
