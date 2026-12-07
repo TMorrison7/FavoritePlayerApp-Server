@@ -4,6 +4,7 @@ import app.config.SecurityConfig;
 import app.controller.AuthController;
 import app.controller.FavoriteController;
 import app.controller.ProtectedController;
+import app.Driver;
 import app.repositories.UserRepository;
 import app.service.FavoriteService;
 import app.service.UserService;
@@ -17,6 +18,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Optional;
@@ -29,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {AuthController.class, FavoriteController.class, ProtectedController.class})
 @Import(SecurityConfig.class)
+@ContextConfiguration(classes = Driver.class)
 class SecurityTest {
     @Autowired private MockMvc mockMvc;
     @MockitoBean private FavoriteService favoriteService;
