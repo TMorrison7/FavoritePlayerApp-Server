@@ -2,7 +2,6 @@ package app.service;
 
 import app.dto.userdto.RegisterRequest;
 import app.models.User;
-
 import app.repositories.UserRepository;
 import lombok.AllArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -14,10 +13,6 @@ import java.util.Set;
 public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-
-    public boolean existsByUsername(String username) {
-        return userRepository.existsByUsername(username);
-    }
 
     public void registerUser(RegisterRequest request) {
         User user = new User();
