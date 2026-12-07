@@ -10,20 +10,17 @@ import app.models.entities.BasketballPlayer;
 import app.models.entities.FootballPlayer;
 import app.repositories.PlayerRepository;
 import com.fasterxml.jackson.annotation.JsonTypeName;
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import lombok.AllArgsConstructor;
 import org.springframework.data.jpa.domain.Specification;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.HashSet;
 import java.util.Set;
 
 @Service
@@ -33,7 +30,6 @@ public class PlayerService {
 
     private final PlayerRepository playerRepository;
     private final Validator validator;
-    private final ObjectMapper mapper = new ObjectMapper();
 
 
 
@@ -76,27 +72,35 @@ public class PlayerService {
     }
 
     public List<Player> search(PlayerRequest request) {
-        Map<String, Object> filters = new HashMap<>();
-        filters.put("firstName", request.getFirstName());
-        filters.put("lastName", request.getLastName());
-        filters.put("dateOfBirth", request.getDateOfBirth());
-        filters.put("birthState", request.getBirthState());
-        filters.put("birthCity", request.getBirthCity());
-        filters.put("team", request.getTeam());
-        filters.put("highSchool", request.getHighSchool());
-        filters.put("sport", request.getClass().getAnnotation(JsonTypeName.class).value());
+        return playerRepository.findAll(buildSearchSpecification(request));
+    }
 
-        Specification<Player> spec = (root, query, cb) -> cb.and(
-                filters.entrySet().stream()
-                        .filter(entry -> entry.getValue() != null)
-                        .map(entry -> cb.equal(root.get(entry.getKey()), entry.getValue()))
-                        .toArray(jakarta.persistence.criteria.Predicate[]::new)
-        );
-        return playerRepository.findAll(spec);
+    public Page<Player> search(PlayerRequest request, Pageable pageable) {
+        return playerRepository.findAll(buildSearchSpecification(request), pageable);
+    }
+
+    private Specification<Player> buildSearchSpecification(PlayerRequest request) {
+        return (root, query, cb) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new java.util.ArrayList<>();
+            if (request.getFirstName() != null) predicates.add(cb.equal(root.get("firstName"), request.getFirstName()));
+            if (request.getLastName() != null) predicates.add(cb.equal(root.get("lastName"), request.getLastName()));
+            if (request.getDateOfBirth() != null) predicates.add(cb.equal(root.get("dateOfBirth"), request.getDateOfBirth()));
+            if (request.getBirthState() != null) predicates.add(cb.equal(root.get("birthState"), request.getBirthState()));
+            if (request.getBirthCity() != null) predicates.add(cb.equal(root.get("birthCity"), request.getBirthCity()));
+            if (request.getTeam() != null) predicates.add(cb.equal(root.get("team"), request.getTeam()));
+            if (request.getHighSchool() != null) predicates.add(cb.equal(root.get("highSchool"), request.getHighSchool()));
+            JsonTypeName typeName = request.getClass().getAnnotation(JsonTypeName.class);
+            if (typeName != null) predicates.add(cb.equal(root.get("sport"), typeName.value()));
+            return cb.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
     }
     
     public List<Player> getAllPlayers(){
         return playerRepository.findAll();
+    }
+
+    public Page<Player> getAllPlayers(Pageable pageable){
+        return playerRepository.findAll(pageable);
     }
 
     public Player getPlayerById(Long id){
@@ -105,33 +109,59 @@ public class PlayerService {
     }
 
     public Player updateFull(Long id, PlayerRequest request){
-
+        validate(request);
         Player currentPlayer = playerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found"));
-
-        try {
-            // 2. Jackson automatically merges the request fields directly into the correct concrete class
-            return playerRepository.save(mapper.updateValue(currentPlayer, request));
-        } catch (JsonMappingException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid update data", e);
-        }
+                .orElseThrow(() -> new ResourceNotFoundException(String.format("Player with ID: %d not found.", id)));
+        applyFullUpdate(currentPlayer, request);
+        return playerRepository.save(currentPlayer);
     }
 
     public Player updatePartial(Long id, PlayerRequest request){
+        validatePartial(request);
         Player currentPlayer = playerRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Player not found"));
-
-        try {
-            return playerRepository.save(mapper.updateValue(currentPlayer, request));
-        } catch (Exception e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Update failed", e);
-        }
+                .orElseThrow(() -> new ResourceNotFoundException(String.format("Player with ID: %d not found.", id)));
+        applyPartialUpdate(currentPlayer, request);
+        return playerRepository.save(currentPlayer);
     }
     public void delete(Long id){
-        if(!playerRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found");
-        }
-        playerRepository.deleteById(id);
+        Player player = playerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(String.format("Player with ID: %d not found.", id)));
+        playerRepository.delete(player);
+    }
 
+    private void validate(PlayerRequest request) {
+        Set<ConstraintViolation<PlayerRequest>> violations = validator.validate(request);
+        if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
+    }
+
+    private void validatePartial(PlayerRequest request) {
+        Set<ConstraintViolation<PlayerRequest>> violations = new HashSet<>();
+        if (request.getFirstName() != null) {
+            violations.addAll(validator.validateValue(PlayerRequest.class, "firstName", request.getFirstName()));
+        }
+        if (request.getLastName() != null) {
+            violations.addAll(validator.validateValue(PlayerRequest.class, "lastName", request.getLastName()));
+        }
+        if (!violations.isEmpty()) throw new ConstraintViolationException(violations);
+    }
+
+    private void applyFullUpdate(Player player, PlayerRequest request) {
+        player.setFirstName(request.getFirstName());
+        player.setLastName(request.getLastName());
+        player.setDateOfBirth(request.getDateOfBirth());
+        player.setBirthState(request.getBirthState());
+        player.setBirthCity(request.getBirthCity());
+        player.setTeam(request.getTeam());
+        player.setHighSchool(request.getHighSchool());
+    }
+
+    private void applyPartialUpdate(Player player, PlayerRequest request) {
+        if (request.getFirstName() != null) player.setFirstName(request.getFirstName());
+        if (request.getLastName() != null) player.setLastName(request.getLastName());
+        if (request.getDateOfBirth() != null) player.setDateOfBirth(request.getDateOfBirth());
+        if (request.getBirthState() != null) player.setBirthState(request.getBirthState());
+        if (request.getBirthCity() != null) player.setBirthCity(request.getBirthCity());
+        if (request.getTeam() != null) player.setTeam(request.getTeam());
+        if (request.getHighSchool() != null) player.setHighSchool(request.getHighSchool());
     }
 }
